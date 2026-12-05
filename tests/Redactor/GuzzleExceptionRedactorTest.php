@@ -16,14 +16,13 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Exception;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\NetworkExceptionInterface;
 use Psr\Http\Message\RequestInterface;
 use RuntimeException;
 
 #[CoversClass(GuzzleExceptionRedactor::class)]
 final class GuzzleExceptionRedactorTest extends TestCase
 {
-    private const array HANDLER_CONTEXT = ['errno' => 28, 'error' => 'test-handler-error'];
-
     /**
      * @throws Exception
      */
@@ -32,7 +31,7 @@ final class GuzzleExceptionRedactorTest extends TestCase
         $request = self::createSentRequest();
         $redactedRequest = self::createRedactedRequest();
         $response = new Response(401);
-        $exception = new BadResponseException('test-message', $request, $response, new RuntimeException(), self::HANDLER_CONTEXT);
+        $exception = new BadResponseException('test-message', $request, $response, new RuntimeException());
 
         $redactor = new GuzzleExceptionRedactor($this->createRequestRedactor($request, $redactedRequest));
         $actual = $redactor->redactBadResponseException($exception);
@@ -40,7 +39,6 @@ final class GuzzleExceptionRedactorTest extends TestCase
         self::assertSame('test-message', $actual->getMessage());
         self::assertSame($redactedRequest, $actual->getRequest());
         self::assertSame($response, $actual->getResponse());
-        self::assertSame(self::HANDLER_CONTEXT, $actual->getHandlerContext());
         self::assertNull($actual->getPrevious());
     }
 
@@ -51,14 +49,13 @@ final class GuzzleExceptionRedactorTest extends TestCase
     {
         $request = self::createSentRequest();
         $redactedRequest = self::createRedactedRequest();
-        $exception = new ConnectException('test-message', $request, new RuntimeException(), self::HANDLER_CONTEXT);
+        $exception = new ConnectException('test-message', $request, new RuntimeException());
 
         $redactor = new GuzzleExceptionRedactor($this->createRequestRedactor($request, $redactedRequest));
         $actual = $redactor->redactConnectException($exception);
 
         self::assertSame('test-message', $actual->getMessage());
         self::assertSame($redactedRequest, $actual->getRequest());
-        self::assertSame(self::HANDLER_CONTEXT, $actual->getHandlerContext());
         self::assertNull($actual->getPrevious());
     }
 
@@ -69,16 +66,13 @@ final class GuzzleExceptionRedactorTest extends TestCase
     {
         $request = self::createSentRequest();
         $redactedRequest = self::createRedactedRequest();
-        $response = new Response(200);
-        $exception = new RequestException('test-message', $request, $response, new RuntimeException(), self::HANDLER_CONTEXT);
+        $exception = new RequestException('test-message', $request);
 
         $redactor = new GuzzleExceptionRedactor($this->createRequestRedactor($request, $redactedRequest));
         $actual = $redactor->redactRequestException($exception);
 
         self::assertSame('test-message', $actual->getMessage());
         self::assertSame($redactedRequest, $actual->getRequest());
-        self::assertSame($response, $actual->getResponse());
-        self::assertSame(self::HANDLER_CONTEXT, $actual->getHandlerContext());
         self::assertNull($actual->getPrevious());
     }
 
@@ -90,7 +84,7 @@ final class GuzzleExceptionRedactorTest extends TestCase
         $request = self::createSentRequest();
         $redactedRequest = self::createRedactedRequest();
         $response = new Response(302);
-        $exception = new TooManyRedirectsException('test-message', $request, $response, new RuntimeException(), self::HANDLER_CONTEXT);
+        $exception = new TooManyRedirectsException('test-message', $request, $response, new RuntimeException());
 
         $redactor = new GuzzleExceptionRedactor($this->createRequestRedactor($request, $redactedRequest));
         $actual = $redactor->redactTooManyRedirectsException($exception);
@@ -98,7 +92,33 @@ final class GuzzleExceptionRedactorTest extends TestCase
         self::assertSame('test-message', $actual->getMessage());
         self::assertSame($redactedRequest, $actual->getRequest());
         self::assertSame($response, $actual->getResponse());
-        self::assertSame(self::HANDLER_CONTEXT, $actual->getHandlerContext());
+        self::assertNull($actual->getPrevious());
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testRedactNetworkException(): void
+    {
+        $request = self::createSentRequest();
+        $redactedRequest = self::createRedactedRequest();
+        $exception = new class('test-message', $request) extends RuntimeException implements NetworkExceptionInterface {
+            public function __construct(string $message, private readonly RequestInterface $request)
+            {
+                parent::__construct($message, 0, new RuntimeException());
+            }
+
+            public function getRequest(): RequestInterface
+            {
+                return $this->request;
+            }
+        };
+
+        $redactor = new GuzzleExceptionRedactor($this->createRequestRedactor($request, $redactedRequest));
+        $actual = $redactor->redactNetworkException($exception);
+
+        self::assertSame('test-message', $actual->getMessage());
+        self::assertSame($redactedRequest, $actual->getRequest());
         self::assertNull($actual->getPrevious());
     }
 

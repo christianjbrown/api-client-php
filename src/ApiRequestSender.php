@@ -20,6 +20,7 @@ use GuzzleHttp\Exception\BadResponseException as GuzzleBadResponseException;
 use GuzzleHttp\Exception\ConnectException as GuzzleConnectException;
 use GuzzleHttp\Exception\RequestException as GuzzleRequestException;
 use GuzzleHttp\Exception\TooManyRedirectsException as GuzzleTooManyRedirectsException;
+use Psr\Http\Client\NetworkExceptionInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -321,6 +322,10 @@ final class ApiRequestSender implements ApiRequestSenderInterface
             $response = $this->guzzle->send($request);
         } catch (GuzzleConnectException $exception) {
             $redactedException = $this->exceptionRedactor->redactConnectException($exception);
+
+            throw new ConnectException($redactedException->getRequest(), $redactedException);
+        } catch (NetworkExceptionInterface $exception) {
+            $redactedException = $this->exceptionRedactor->redactNetworkException($exception);
 
             throw new ConnectException($redactedException->getRequest(), $redactedException);
         } catch (GuzzleBadResponseException $exception) {

@@ -8,6 +8,7 @@ use GuzzleHttp\Exception\BadResponseException;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Exception\TooManyRedirectsException;
+use Psr\Http\Client\NetworkExceptionInterface;
 
 final class GuzzleExceptionRedactor implements GuzzleExceptionRedactorInterface
 {
@@ -25,7 +26,7 @@ final class GuzzleExceptionRedactor implements GuzzleExceptionRedactorInterface
     {
         $request = $this->requestRedactor->redact($exception->getRequest());
 
-        return new BadResponseException($exception->getMessage(), $request, $exception->getResponse(), null, $exception->getHandlerContext());
+        return new BadResponseException($exception->getMessage(), $request, $exception->getResponse());
     }
 
     /**
@@ -35,7 +36,17 @@ final class GuzzleExceptionRedactor implements GuzzleExceptionRedactorInterface
     {
         $request = $this->requestRedactor->redact($exception->getRequest());
 
-        return new ConnectException($exception->getMessage(), $request, null, $exception->getHandlerContext());
+        return new ConnectException($exception->getMessage(), $request);
+    }
+
+    /**
+     * @param NetworkExceptionInterface $exception The no-response network failure Guzzle threw
+     */
+    public function redactNetworkException(NetworkExceptionInterface $exception): ConnectException
+    {
+        $request = $this->requestRedactor->redact($exception->getRequest());
+
+        return new ConnectException($exception->getMessage(), $request);
     }
 
     /**
@@ -45,7 +56,7 @@ final class GuzzleExceptionRedactor implements GuzzleExceptionRedactorInterface
     {
         $request = $this->requestRedactor->redact($exception->getRequest());
 
-        return new RequestException($exception->getMessage(), $request, $exception->getResponse(), null, $exception->getHandlerContext());
+        return new RequestException($exception->getMessage(), $request);
     }
 
     /**
@@ -55,6 +66,6 @@ final class GuzzleExceptionRedactor implements GuzzleExceptionRedactorInterface
     {
         $request = $this->requestRedactor->redact($exception->getRequest());
 
-        return new TooManyRedirectsException($exception->getMessage(), $request, $exception->getResponse(), null, $exception->getHandlerContext());
+        return new TooManyRedirectsException($exception->getMessage(), $request, $exception->getResponse());
     }
 }

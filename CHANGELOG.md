@@ -6,6 +6,19 @@ All notable changes to this package are recorded here. The format follows
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-05
+
+### Added
+
+- Support for Guzzle 8. `guzzlehttp/guzzle` is now `^7.15 || ^8.0`, so the package installs next to libraries that still require Guzzle 7.
+- `psr/http-client` as a declared requirement, for `NetworkExceptionInterface`. It was already installed through Guzzle.
+- `GuzzleExceptionRedactorInterface::redactNetworkException()`. Guzzle 8 raises no-response network failures that are not connection failures, such as a timeout before any response header arrives, and `ApiRequestSender` now redacts them and throws `ConnectException` for them instead of letting the raw Guzzle exception through.
+
+### Changed
+
+- The redacted copy of a Guzzle exception no longer carries the handler context, which Guzzle 8 removed, so the same code runs on Guzzle 7 and 8. A redacted `RequestException` also no longer carries a response. Nothing in the package read either.
+- Under Guzzle 8 the parts of a multipart body no longer get a `Content-Length` header of their own, because Guzzle PSR-7 3.x stopped adding one. The body is otherwise the same.
+
 ## [3.0.1] - 2026-10-01
 
 ### Changed
@@ -98,7 +111,8 @@ First stable release.
 - `RequestContext`, a value object carrying the method, URL and query string, exposed on parse
   exceptions so a failure reports where it happened.
 
-[Unreleased]: https://github.com/christianjbrown/api-client-php/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/christianjbrown/api-client-php/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/christianjbrown/api-client-php/compare/v3.0.1...v3.1.0
 [3.0.1]: https://github.com/christianjbrown/api-client-php/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/christianjbrown/api-client-php/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/christianjbrown/api-client-php/compare/v1.0.0...v2.0.0
