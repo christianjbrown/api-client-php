@@ -46,9 +46,11 @@ final class StringToXmlDocTransformerTest extends TestCase
             $transformer->transform('<xml><test-invalid-xml', new RequestContext('test-method', 'test-url', ['test-query-string' => 'test-value']));
         } catch (ParseXmlExceptionInterface $e) {
             $parseXmlExceptionThrown = true;
-            self::assertCount(2, $e->getErrors());
-            self::assertSame('Couldn\'t find end of Start Tag test-invalid-xml line 1'."\n", $e->getErrors()[0]->message);
-            self::assertSame('Premature end of data in tag xml line 1'."\n", $e->getErrors()[1]->message);
+            // How many errors libxml reports for the same broken input, and their wording,
+            // changes between libxml releases, so pin only what this class promises: the
+            // exception carries libxml's own errors, and parsing failed fatally.
+            self::assertNotEmpty($e->getErrors());
+            self::assertSame(LIBXML_ERR_FATAL, $e->getErrors()[0]->level);
             self::assertSame('test-method', $e->getMethod());
             self::assertSame('test-url', $e->getUrl());
             self::assertSame(['test-query-string' => 'test-value'], $e->getQueryStrings());
