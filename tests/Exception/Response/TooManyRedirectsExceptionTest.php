@@ -13,6 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
+use ReflectionMethod;
 
 #[CoversClass(TooManyRedirectsException::class)]
 final class TooManyRedirectsExceptionTest extends TestCase
@@ -44,27 +45,14 @@ final class TooManyRedirectsExceptionTest extends TestCase
     }
 
     /**
-     * @throws Exception
+     * Guzzle 7 can raise the exception without a response and Guzzle 8 cannot, so the fallback is
+     * exercised directly rather than through a Guzzle exception.
      */
-    public function testWithoutResponse(): void
+    public function testResponseOrDefaultWithoutResponse(): void
     {
-        $requestUri = self::createStub(UriInterface::class);
-        $requestUri->method('__toString')
-            ->willReturn('https://test.com/');
-        $request = self::createStub(RequestInterface::class);
-        $request->method('getUri')
-            ->willReturn($requestUri);
+        $response = new ReflectionMethod(TooManyRedirectsException::class, 'responseOrDefault')->invoke(null, null);
 
-        $guzzleTooManyRedirectsException = self::createStub(GuzzleTooManyRedirectsException::class);
-        $guzzleTooManyRedirectsException->method('getResponse')
-            ->willReturn(null);
-
-        $exception = new TooManyRedirectsException($request, $guzzleTooManyRedirectsException);
-        self::assertSame($request, $exception->getRequest());
-        self::assertInstanceOf(ResponseInterface::class, $exception->getResponse());
-        self::assertSame(TooManyRedirectsExceptionInterface::STATUS_CODE_TOO_MANY_REDIRECTS, $exception->getResponse()->getStatusCode());
-        self::assertSame(TooManyRedirectsExceptionInterface::STATUS_CODE_TOO_MANY_REDIRECTS, $exception->getCode());
-        self::assertSame(sprintf(TooManyRedirectsExceptionInterface::MESSAGE, 'https://test.com/'), $exception->getMessage());
-        self::assertSame($guzzleTooManyRedirectsException, $exception->getPrevious());
+        self::assertInstanceOf(ResponseInterface::class, $response);
+        self::assertSame(TooManyRedirectsExceptionInterface::STATUS_CODE_TOO_MANY_REDIRECTS, $response->getStatusCode());
     }
 }

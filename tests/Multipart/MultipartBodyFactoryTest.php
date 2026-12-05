@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\MockObject\Exception;
 use PHPUnit\Framework\TestCase;
 
+use function preg_replace;
 use function sprintf;
 
 #[CoversClass(MultipartBodyFactory::class)]
@@ -48,16 +49,17 @@ final class MultipartBodyFactoryTest extends TestCase
 
         $expected = sprintf('--%s', $boundary)."\r\n"
         .'Content-Disposition: form-data; name="test-field"'."\r\n"
-        .'Content-Length: 10'."\r\n"
         ."\r\n"
         .'test-value'."\r\n"
         .sprintf('--%s', $boundary)."\r\n"
         .'Content-Type: image/png'."\r\n"
         .'Content-Disposition: form-data; name="test-file"; filename="test-file.png"'."\r\n"
-        .'Content-Length: 18'."\r\n"
         ."\r\n"
         .'test-file-contents'."\r\n"
         .sprintf('--%s--', $boundary)."\r\n";
-        self::assertSame($expected, $body->__toString());
+        // Guzzle PSR-7 2.x adds a Content-Length header to every part and 3.x does not, so the
+        // header is left out of the comparison to keep the test valid on Guzzle 7 and 8.
+        $actual = preg_replace('/^Content-Length: \d+\r\n/m', '', $body->__toString());
+        self::assertSame($expected, $actual);
     }
 }

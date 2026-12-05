@@ -35,9 +35,11 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\Exception;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\NetworkExceptionInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
+use RuntimeException;
 use Throwable;
 
 #[CoversClass(ApiRequestSender::class)]
@@ -144,6 +146,49 @@ final class ApiRequestSenderTest extends TestCase
 
         try {
             $requestSender->{$function}(...$functionArgs);
+        } catch (ConnectExceptionInterface $e) {
+            $connectExceptionThrown = true;
+
+            self::assertSame($redactedRequest, $e->getRequest());
+            self::assertSame($redactedException, $e->getPrevious());
+        }
+
+        self::assertTrue($connectExceptionThrown);
+    }
+
+    /**
+     * @throws ConnectException
+     * @throws BadResponseException
+     * @throws TransferException
+     * @throws TooManyRedirectsException
+     */
+    public function testNetworkException(): void
+    {
+        $networkException = new class('test-message', new Request(ApiRequestSenderInterface::METHOD_GET, 'test-url')) extends RuntimeException implements NetworkExceptionInterface {
+            public function __construct(string $message, private readonly RequestInterface $request)
+            {
+                parent::__construct($message);
+            }
+
+            public function getRequest(): RequestInterface
+            {
+                return $this->request;
+            }
+        };
+
+        $redactedRequest = new Request(ApiRequestSenderInterface::METHOD_GET, 'test-redacted-url');
+        $redactedException = new GuzzleConnectException('test-message', $redactedRequest);
+        $exceptionRedactor = self::createMock(GuzzleExceptionRedactorInterface::class);
+        $exceptionRedactor->expects(self::once())
+            ->method('redactNetworkException')
+            ->with($networkException)
+            ->willReturn($redactedException);
+
+        $requestSender = self::getRequestSenderForException(ApiRequestSenderInterface::METHOD_GET, [], '', 'test-url', 'test-response', $exceptionRedactor, $networkException);
+        $connectExceptionThrown = false;
+
+        try {
+            $requestSender->get('test-url');
         } catch (ConnectExceptionInterface $e) {
             $connectExceptionThrown = true;
 
